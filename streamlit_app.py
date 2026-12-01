@@ -82,41 +82,86 @@ def dividend_history(ticker):
     return yearly[yearly.index >= 2010]
 
 
-scores["risk_level"] = scores["cut_prob"].apply(risk_level)
+def first_value(stmt, names, year=0):
+    """Annual value of the first row name that exists. year=0 is the latest year, year=1 the year before."""
+    for n in names:
+        if stmt is not None and n in stmt.index:
+            v = stmt.loc[n].dropna()
+            if len(v) > year:
+                return float(v.iloc[year])
+    return np.nan
 
-tab1, tab2, tab3, tab4 = st.tabs(["Risk Ranking", "Stock Detail", "Model Results", "About"])
 
-# ---------- TAB 1: ranking table ----------
-with tab1:
-    st.subheader("50 highest-dividend S&P 500 stocks, ranked by chance of a cut")
-    st.write(f"Scored on {scores['scored_on'].iloc[0]} using the latest yfinance data. "
-             "Financials and Real Estate are excluded (see About).")
+def make_ratios_one(d):
+    """Same ratio recipe as the Colab notebook, for one company."""
+    r = {
+        "payout_ratio": d["dvc"] / d["ni"] if d["ni"] > 0 else 3.0,
+        "fcf_coverage": (d["oancf"] - d["capx"]) / d["dvc"],
+        "debt_ebitda": d["debt"] / d["oibdp"] if d["oibdp"] > 0 else 10.0,
+        "interest_coverage": d["oibdp"] / d["xint"] if d["xint"] > 0 else 50.0,
+        "cash_assets": d["che"] / d["at"],
+        "div_yield": d["div_yield"],
+        "sales_growth": d["sale"] / d["prev_sale"] - 1,
+        "margin_change": d["oibdp"] / d["sale"] - d["prev_oibdp"] / d["prev_sale"],
+        "stock_return": d["stock_return"],
+    }
+    for f, (lo, hi) in LIMITS.items():
+        if not np.isfinite(r[f]):
+            return None
+        r[f] = float(min(max(r[f], lo), hi))
+    return r
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("High risk", int((scores["risk_level"] == "High").sum()))
-    c2.metric("Medium risk", int((scores["risk_level"] == "Medium").sum()))
-    c3.metric("Low risk", int((scores["risk_level"] == "Low").sum()))
 
-    table = scores[["ticker", "company", "sector", "div_yield", "payout_ratio", "fcf_coverage",
-                    "cut_prob", "risk_level"]].copy()
-    table["div_yield"] = (table["div_yield"] * 100).round(2)
-    table["payout_ratio"] = (table["payout_ratio"] * 100).round(0)
-    table["fcf_coverage"] = table["fcf_coverage"].round(2)
-    table["cut_prob"] = (table["cut_prob"] * 100).round(1)
-    table.columns = ["Ticker", "Company", "Sector", "Yield %", "Payout %", "FCF coverage (x)",
-                     "Chance of cut %", "Risk"]
-    table.index = range(1, len(table) + 1)
-    st.dataframe(table, height=600)
+@st.cache_data(ttl=60 * 60)
+def live_lookup(ticker):
+    """Pull one company from yfinance and build its ratios. Returns (ratios, error, name, sector)."""
+    t = yf.Ticker(ticker)
+    hist = t.history(period="1y", auto_adjust=False)
+    if hist.empty:
+        return None, f"No price data found for '{ticker}'. Check the ticker.", ticker, ""
+    name, sector = ticker, ""
+    try:
+        info = t.info
+        name = info.get("shortName") or ticker
+        sector = info.get("sector") or ""
+    except Exception:
+        pass
+    ttm_div = float(hist["Dividends"].sum()) if "Dividends" in hist else 0.0
+    if ttm_div <= 0:
+        return None, f"{name} paid no dividend in the last 12 months, so there is no dividend to cut.", name, sector
+    price = float(hist["Close"].dropna().iloc[-1])
+    adj = (hist["Adj Close"] if "Adj Close" in hist else hist["Close"]).dropna()
+    inc, cf, bs = t.income_stmt, t.cashflow, t.balance_sheet
+    d = {
+        "ni": first_value(inc, ["Net Income Common Stockholders", "Net Income"]),
+        "oibdp": first_value(inc, ["EBITDA", "Normalized EBITDA"]),
+        "xint": first_value(inc, ["Interest Expense", "Interest Expense Non Operating"]),
+        "oancf": first_value(cf, ["Operating Cash Flow"]),
+        "capx": abs(first_value(cf, ["Capital Expenditure"])),
+        "dvc": abs(first_value(cf, ["Cash Dividends Paid", "Common Stock Dividend Paid"])),
+        "debt": first_value(bs, ["Total Debt"]),
+        "che": first_value(bs, ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"]),
+        "at": first_value(bs, ["Total Assets"]),
+        "sale": first_value(inc, ["Total Revenue", "Operating Revenue"]),
+        "prev_sale": first_value(inc, ["Total Revenue", "Operating Revenue"], year=1),
+        "prev_oibdp": first_value(inc, ["EBITDA", "Normalized EBITDA"], year=1),
+        "div_yield": ttm_div / price,
+        "stock_return": float(adj.iloc[-1] / adj.iloc[0] - 1),
+    }
+    for c in ["capx", "xint", "debt", "che"]:
+        if not np.isfinite(d[c]):
+            d[c] = 0.0
+    needed = ["ni", "oibdp", "oancf", "dvc", "at", "sale", "prev_sale", "prev_oibdp"]
+    if any(not np.isfinite(d[c]) for c in needed) or d["dvc"] <= 0 or d["at"] <= 0 \
+            or d["sale"] <= 0 or d["prev_sale"] <= 0:
+        return None, f"Yahoo Finance is missing some financial statement numbers for {name}, so it can't be scored.", name, sector
+    r = make_ratios_one(d)
+    if r is None:
+        return None, f"Couldn't calculate all ratios for {name}.", name, sector
+    return r, None, name, sector
 
-# ---------- TAB 2: one stock ----------
-with tab2:
-    pick = st.selectbox(
-        "Pick a stock (sorted from riskiest)",
-        scores["ticker"],
-        format_func=lambda t: f"{t} — {scores.loc[scores.ticker == t, 'company'].iloc[0]}",
-    )
-    row = scores[scores["ticker"] == pick].iloc[0]
-    actual = {f: float(row[f]) for f in FEATURES}
+
+def show_detail(pick, actual):
     p = cut_prob(actual)
 
     left, right = st.columns(2)
@@ -150,6 +195,63 @@ with tab2:
     p_new = cut_prob(new)
     st.metric("New chance of cut", f"{p_new * 100:.1f}%",
               delta=f"{(p_new - p) * 100:+.1f} pts", delta_color="inverse")
+
+
+scores["risk_level"] = scores["cut_prob"].apply(risk_level)
+
+tab1, tab2, tab3, tab4 = st.tabs(["Risk Ranking", "Stock Detail", "Model Results", "About"])
+
+# ---------- TAB 1: ranking table ----------
+with tab1:
+    st.subheader("50 highest-dividend S&P 500 stocks, ranked by chance of a cut")
+    st.write(f"Scored on {scores['scored_on'].iloc[0]} using the latest yfinance data. "
+             "Financials and Real Estate are excluded (see About).")
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("High risk", int((scores["risk_level"] == "High").sum()))
+    c2.metric("Medium risk", int((scores["risk_level"] == "Medium").sum()))
+    c3.metric("Low risk", int((scores["risk_level"] == "Low").sum()))
+
+    table = scores[["ticker", "company", "sector", "div_yield", "payout_ratio", "fcf_coverage",
+                    "cut_prob", "risk_level"]].copy()
+    table["div_yield"] = (table["div_yield"] * 100).round(2)
+    table["payout_ratio"] = (table["payout_ratio"] * 100).round(0)
+    table["fcf_coverage"] = table["fcf_coverage"].round(2)
+    table["cut_prob"] = (table["cut_prob"] * 100).round(1)
+    table.columns = ["Ticker", "Company", "Sector", "Yield %", "Payout %", "FCF coverage (x)",
+                     "Chance of cut %", "Risk"]
+    table.index = range(1, len(table) + 1)
+    st.dataframe(table, height=600)
+
+# ---------- TAB 2: one stock ----------
+with tab2:
+    mode = st.radio("Choose a stock", ["From the top 50 list", "Type any ticker (live)"], horizontal=True)
+
+    if mode == "From the top 50 list":
+        pick = st.selectbox(
+            "Pick a stock (sorted from riskiest)",
+            scores["ticker"],
+            format_func=lambda t: f"{t} — {scores.loc[scores.ticker == t, 'company'].iloc[0]}",
+        )
+        row = scores[scores["ticker"] == pick].iloc[0]
+        show_detail(pick, {f: float(row[f]) for f in FEATURES})
+    else:
+        typed = st.text_input("Type a stock ticker (e.g. KO, T, MMM) and press Enter").strip().upper()
+        if typed:
+            with st.spinner(f"Pulling {typed} from Yahoo Finance and scoring it..."):
+                try:
+                    ratios, err, name, sector = live_lookup(typed)
+                except Exception:
+                    ratios, err, name, sector = None, "Yahoo Finance didn't respond. Try again in a minute.", typed, ""
+            if err:
+                st.warning(err)
+            else:
+                st.subheader(f"{typed} — {name}")
+                st.caption("Scored live with the latest yfinance data and the same logit model.")
+                if sector in ("Financial Services", "Real Estate"):
+                    st.warning("This is a bank, insurer or real estate company. The model was trained without "
+                               "these, so treat this score with caution.")
+                show_detail(typed, ratios)
 
 # ---------- TAB 3: how well the model did ----------
 with tab3:
