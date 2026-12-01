@@ -1,0 +1,130 @@
+{
+  "features": [
+    "payout_ratio",
+    "fcf_coverage",
+    "debt_ebitda",
+    "interest_coverage",
+    "cash_assets",
+    "div_yield",
+    "sales_growth",
+    "margin_change",
+    "stock_return"
+  ],
+  "coefs": {
+    "const": -4.0004074910880645,
+    "payout_ratio": 0.5056722980287062,
+    "fcf_coverage": -0.011306067191327852,
+    "debt_ebitda": 0.14731889705091486,
+    "interest_coverage": 0.012324561942325233,
+    "cash_assets": 0.6357720573244224,
+    "div_yield": 12.200186261082854,
+    "sales_growth": -0.9970194827816612,
+    "margin_change": -1.5819412809018782,
+    "stock_return": -1.3465853503446101
+  },
+  "pvalues": {
+    "const": 0.0,
+    "payout_ratio": 1.0587712917047085e-72,
+    "fcf_coverage": 0.16535939179453674,
+    "debt_ebitda": 3.975676796753562e-29,
+    "interest_coverage": 2.6398413751355608e-08,
+    "cash_assets": 0.005172365032099668,
+    "div_yield": 1.928206367302673e-53,
+    "sales_growth": 8.84291924502018e-12,
+    "margin_change": 0.0005530971560502034,
+    "stock_return": 1.1150949078913069e-51
+  },
+  "ols_coefs": {
+    "const": -0.09159288371186752,
+    "payout_ratio": 0.05438023079672043,
+    "fcf_coverage": 0.002599939211093541,
+    "debt_ebitda": 0.02257749532919428,
+    "interest_coverage": 0.0017065997408037812,
+    "cash_assets": 0.06864236485659016,
+    "div_yield": 1.8639061534385657,
+    "sales_growth": -0.07299347937376759,
+    "margin_change": -0.29203246381654846,
+    "stock_return": -0.09115623873454655
+  },
+  "means": {
+    "payout_ratio": 0.8589442186868965,
+    "fcf_coverage": 2.717606827151343,
+    "debt_ebitda": 2.6069984425090063,
+    "interest_coverage": 18.984332746051138,
+    "cash_assets": 0.11128286626015675,
+    "div_yield": 0.028204582546908996,
+    "sales_growth": 0.06092767299007963,
+    "margin_change": -0.0030980171414055897,
+    "stock_return": 0.1029270944018434
+  },
+  "limits": {
+    "payout_ratio": [
+      0,
+      3
+    ],
+    "fcf_coverage": [
+      -5,
+      10
+    ],
+    "debt_ebitda": [
+      0,
+      10
+    ],
+    "interest_coverage": [
+      -10,
+      50
+    ],
+    "cash_assets": [
+      0,
+      1
+    ],
+    "div_yield": [
+      0,
+      0.25
+    ],
+    "sales_growth": [
+      -0.5,
+      1
+    ],
+    "margin_change": [
+      -0.3,
+      0.3
+    ],
+    "stock_return": [
+      -0.8,
+      1.5
+    ]
+  },
+  "risk_medium": 0.07612290838576852,
+  "risk_high": 0.2518570956122152,
+  "auc_logit": 0.8056143724088205,
+  "auc_ols": 0.8106351018446193,
+  "ols_out_of_range": 303,
+  "n_train": 18625,
+  "cuts_train": 1876,
+  "n_test": 2412,
+  "cuts_test": 187,
+  "caught_table": [
+    {
+      "flag_top_pct": 10,
+      "flagged": 242,
+      "cuts_caught": 94,
+      "pct_of_cuts_caught": 50.3,
+      "pct_flags_correct": 38.8
+    },
+    {
+      "flag_top_pct": 20,
+      "flagged": 483,
+      "cuts_caught": 125,
+      "pct_of_cuts_caught": 66.8,
+      "pct_flags_correct": 25.9
+    },
+    {
+      "flag_top_pct": 30,
+      "flagged": 724,
+      "cuts_caught": 140,
+      "pct_of_cuts_caught": 74.9,
+      "pct_flags_correct": 19.3
+    }
+  ]
+}
