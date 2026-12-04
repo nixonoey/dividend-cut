@@ -446,9 +446,8 @@ with tab6:
 
     st.subheader("AI used")
     st.markdown("""
-- **Claude (Anthropic):** helped choose the project topic, plan the steps, write and explain the Python code
+- **Claude and Google Gemini:** helped choose the project topic, plan the steps, write and explain the Python code
   for the Colab notebook and this Streamlit app, and check results.
-- **Gemini in Google Colab:** suggested the data summary cell (`raw.info()` / `raw.describe()`) in the notebook.
 
 All code was run, checked and adapted by me. Data choices, results and interpretations were reviewed against
 the notebook output.
