@@ -1,4 +1,6 @@
+import glob
 import json
+import os
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -161,8 +163,25 @@ def live_lookup(ticker):
     return r, None, name, sector
 
 
+PCT = {"payout_ratio", "cash_assets", "div_yield", "sales_growth", "margin_change", "stock_return"}
+
+
+def fmt(f, v):
+    return f"{v * 100:.1f}%" if f in PCT else f"{v:.2f}x"
+
+
 def show_detail(pick, actual):
     p = cut_prob(actual)
+
+    st.markdown("**This company's 9 ratios** (compared with an average dividend payer)")
+    ratio_tbl = pd.DataFrame({
+        "Ratio": [LABELS[f] for f in FEATURES],
+        "This company": [fmt(f, actual[f]) for f in FEATURES],
+        "Average dividend payer": [fmt(f, MEANS[f]) for f in FEATURES],
+        "Effect on risk": ["Raises risk" if COEF[f] * (actual[f] - MEANS[f]) > 0 else "Lowers risk"
+                           for f in FEATURES],
+    })
+    st.dataframe(ratio_tbl, hide_index=True)
 
     left, right = st.columns(2)
     with left:
@@ -199,7 +218,8 @@ def show_detail(pick, actual):
 
 scores["risk_level"] = scores["cut_prob"].apply(risk_level)
 
-tab1, tab2, tab3, tab4 = st.tabs(["Risk Ranking", "Stock Detail", "Model Results", "About"])
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Risk Ranking", "Stock Detail", "Model Results",
+                                              "Theory & Help", "Source Code", "Sources & AI"])
 
 # ---------- TAB 1: ranking table ----------
 with tab1:
@@ -292,32 +312,144 @@ with tab3:
                             "debt_ebitda": "Debt/EBITDA"})
     st.dataframe(ex.drop(columns="type").round(2), hide_index=True)
 
-# ---------- TAB 4: about ----------
+# ---------- TAB 4: theory & help ----------
 with tab4:
-    st.subheader("About this project")
+    st.subheader("The problem")
     st.markdown("""
-**Problem:** Some companies keep paying dividends they can't afford. They earn less than they pay out,
-don't have enough cash, or have too much debt. Eventually they cut the dividend, and investors lose
-their income and money on the stock. These are called **dividend traps**.
+Some companies keep paying dividends they can't afford. They earn less than they pay out, don't have
+enough cash, or have too much debt. Eventually they cut the dividend, and investors lose their income
+**and** money on the stock, because the share price usually falls when a cut is announced.
 
-**Historical data:** WRDS Compustat annual data, 2000–2025, U.S. dividend-paying companies.
+A **dividend trap** is a stock whose high dividend yield looks attractive but hides a weak business.
+The yield is high partly because the share price has already fallen, which often means the market
+expects trouble.
+""")
 
-**Predictors:** the level of six ratios (payout, FCF coverage, debt/EBITDA, interest coverage, cash/assets,
-dividend yield) plus three changes this year (sales growth, change in operating margin, stock return).
-A company whose numbers just got worse is more likely to cut than one that has always looked the same.
+    st.subheader("Key financial and accounting concepts")
+    st.markdown("""
+| Concept | How it's calculated | What it tells you |
+|---|---|---|
+| **Dividend per share** | Total dividends ÷ shares (adjusted for stock splits) | What one share receives each year |
+| **Dividend cut** | Dividend per share falls **25% or more** from one year to the next | The event the model predicts |
+| **Dividend yield** | Dividends per share ÷ share price | Income per dollar invested. A very high yield can signal the market expects a cut |
+| **Payout ratio** | Dividends paid ÷ net income | Share of profit paid out. Over 100% means paying more than it earns. A loss counts as the maximum (300%) |
+| **FCF coverage** | (Operating cash flow − capital spending) ÷ dividends | How many times free cash flow covers the dividend. Below 1× means not enough cash |
+| **Debt / EBITDA** | (Long-term + short-term debt) ÷ EBITDA | Years of earnings needed to repay debt. High means heavy debt |
+| **Interest coverage** | EBITDA ÷ interest expense | How easily earnings cover interest payments |
+| **Cash / assets** | Cash ÷ total assets | Size of the cash cushion |
+| **Sales growth** | This year's sales ÷ last year's − 1 | Is the business shrinking? |
+| **Margin change** | This year's EBITDA margin − last year's | Is profitability getting worse? |
+| **Stock return** | This year's market value ÷ last year's − 1 | The market's view: a falling stock often comes before a cut |
+""")
 
-**Cut = 1** if dividends per share (adjusted for stock splits) drop 25% or more the next year, otherwise 0.
+    st.subheader("How the model works")
+    st.markdown("""
+- **Data:** WRDS Compustat annual data, 2000–2025, for U.S. companies that paid a dividend.
+  Banks, insurers and real estate companies (SIC 6000–6999) are excluded because their financial
+  statements work differently (banks don't report EBITDA; REITs must pay out 90% of income).
+- **Label:** each company-year is marked **1** if the dividend was cut 25%+ the next year, otherwise **0**.
+- **Predictors:** the **level** of six ratios plus three **changes** this year (sales growth, margin
+  change, stock return). A company whose numbers just got worse is more likely to cut than one that
+  has always looked the same.
+- **Models:** a **logit** model (main) and an **OLS / linear probability** model (comparison).
+  Both learn from the same 1s and 0s. Logit always gives a chance between 0% and 100%;
+  OLS can give impossible values below 0% or above 100%.
+- **Train / test:** trained on cuts from 2001–2022 (including the 2008 crisis and COVID), then tested on
+  real cuts from 2023–2025, which the model never saw.
+- **AUC:** how often the model ranks a company that really cut above one that didn't.
+  0.5 = coin flip, 1.0 = perfect.
+- **Live scoring:** today's numbers come from yfinance and go through the same ratio formulas and the
+  same logit coefficients.
+""")
 
-**Models:** Logit (main) and OLS (comparison). Logit always gives a chance between 0% and 100%;
-OLS can give impossible values.
-
-**Live data:** yfinance — latest annual financial statements and the last 12 months of dividends.
-
-**Excluded:** Financials and Real Estate. Banks don't report EBITDA, and REITs are legally required
-to pay out 90% of their income, so the same ratios don't mean the same thing for them.
+    st.subheader("How to use this app")
+    st.markdown("""
+1. **Risk Ranking:** the 50 highest-dividend S&P 500 stocks (excluding Financials and Real Estate),
+   sorted from most to least likely to cut. Click a column header to sort by it.
+2. **Stock Detail:** pick a stock from the list, or choose **Type any ticker (live)** and enter any
+   dividend-paying ticker (e.g. KO, T, MMM) to score it on the spot.
+   - The **gauge** shows the chance of a cut. Green = Low, yellow = Medium, red = High.
+   - The **bar chart** shows which numbers push the risk up (red) or down (green) compared with an
+     average dividend payer.
+   - The **line chart** shows the dividend history. A recent drop means a cut already happened.
+   - The **sliders** let you change a number (e.g. lower the payout ratio) and see how the risk changes.
+3. **Model Results:** how well the model did on 2023–2025, plus real examples it caught and missed.
 
 **Risk levels:** Medium = riskier than 70% of past dividend payers. High = top 10% riskiest.
 
-**Limits:** The model only sees financial statements. It can't predict sudden shocks (like COVID)
-or management decisions with no warning in the numbers.
+**Hints:**
+- A payout ratio of 300% usually means the company **reported a loss**, often from a one-time write-down.
+  Check whether the loss is one-time before acting on the score.
+- Companies with **variable dividends** (many oil, gas and coal companies) cut on purpose when commodity
+  prices fall. The model often misses these, because nothing in their finances looks like distress.
+- The model can't predict sudden shocks (like COVID) or management decisions with no warning in the numbers.
+- Live scores depend on Yahoo Finance data, which can occasionally be missing or late.
+""")
+
+# ---------- TAB 5: source code ----------
+with tab5:
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    st.subheader("1. Streamlit app source code")
+    st.markdown("File `streamlit_app.py` in the GitHub repository: "
+                "[github.com/nixonoey/dividend-cut](https://github.com/nixonoey/dividend-cut)")
+    try:
+        with open(os.path.abspath(__file__), "r", encoding="utf-8") as f:
+            st.code(f.read(), language="python", line_numbers=True)
+    except Exception as e:
+        st.error(f"Could not read the app source file: {e}")
+
+    st.subheader("2. Colab notebook source code")
+    st.markdown("This notebook pulls the WRDS data, builds the ratios, trains and tests the models, scores "
+                "today's stocks, and saves the files this app uses. "
+                "[Open the Colab notebook](https://colab.research.google.com/drive/1QiQFOW3ocYt2pJi4oK9KoFMByS93KPG6)")
+    notebooks = sorted(glob.glob(os.path.join(here, "*.ipynb")))
+    if not notebooks:
+        st.info("Notebook file not found in the repository.")
+    else:
+        with open(notebooks[0], "r", encoding="utf-8") as f:
+            nb = json.load(f)
+        for cell in nb.get("cells", []):
+            text = "".join(cell.get("source", []))
+            if not text.strip():
+                continue
+            if cell.get("cell_type") == "markdown":
+                st.markdown(text)
+            elif cell.get("cell_type") == "code":
+                st.code(text, language="python", line_numbers=True)
+
+# ---------- TAB 6: sources & AI ----------
+with tab6:
+    st.subheader("Data sources")
+    st.markdown("""
+- **WRDS – Compustat North America, Fundamentals Annual** (2000–2025): historical financial statement data
+  used to train and test the model. Accessed through the WRDS web query. The raw data is not stored in this
+  repository, in line with WRDS terms.
+- **Yahoo Finance via the `yfinance` Python library:** live prices, dividends and latest financial
+  statements used to score today's stocks.
+- **Wikipedia – List of S&P 500 companies:** the current S&P 500 tickers and GICS sectors.
+""")
+
+    st.subheader("Software and libraries")
+    st.markdown("""
+- **Google Colab:** model building and testing
+- **GitHub** and **Streamlit Community Cloud:** code hosting and app deployment
+- **Python libraries:** pandas, numpy, statsmodels (logit and OLS), scikit-learn (AUC), yfinance, plotly, streamlit
+""")
+
+    st.subheader("Ideas and feedback")
+    st.markdown("""
+- **Feedback on my project proposal:** restrict to companies that already pay a dividend; focus on a few
+  strong ratios; add **changes** in ratios (sales growth, margin change), not just levels; add the
+  company's **stock return** for the year, calculated from Compustat price × shares; compare linear and logit models.
+""")
+
+    st.subheader("AI used")
+    st.markdown("""
+- **Claude (Anthropic):** helped choose the project topic, plan the steps, write and explain the Python code
+  for the Colab notebook and this Streamlit app, and check results.
+- **Gemini in Google Colab:** suggested the data summary cell (`raw.info()` / `raw.describe()`) in the notebook.
+
+All code was run, checked and adapted by me. Data choices, results and interpretations were reviewed against
+the notebook output.
 """)
