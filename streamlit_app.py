@@ -219,7 +219,7 @@ def show_detail(pick, actual):
 scores["risk_level"] = scores["cut_prob"].apply(risk_level)
 
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Simulated Stock Demo", "Risk Ranking", "Model Results",
-                                              , "App Source Code", "Code Sources and Attribution", "Theory & Help"])
+                                              "App Source Code", "Code Sources and Attribution", "Theory & Help"])
 
 # ---------- TAB 1: ranking table ----------
 with tab1:
