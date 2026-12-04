@@ -446,9 +446,5 @@ with tab6:
 
     st.subheader("AI used")
     st.markdown("""
-- **Claude and Google Gemini:** helped choose the project topic, plan the steps, write and explain the Python code
-  for the Colab notebook and this Streamlit app, and check results.
+- **Claude and Google Gemini:** Used to write and check codes throughout the project for the Colab notebook and this Streamlit app, and check results.
 
-All code was run, checked and adapted by me. Data choices, results and interpretations were reviewed against
-the notebook output.
-""")
