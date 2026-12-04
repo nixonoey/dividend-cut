@@ -445,6 +445,6 @@ with tab6:
 """)
 
     st.subheader("AI used")
-    st.markdown(""
+    st.markdown("""
 - **Claude and Google Gemini:** Used to write and check codes throughout the project for the Colab notebook and this Streamlit app, and check results.
-
+""")
