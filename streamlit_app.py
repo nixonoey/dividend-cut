@@ -430,14 +430,7 @@ with tab6:
 - **Python libraries:** pandas, numpy, statsmodels (logit and OLS), scikit-learn (AUC), yfinance, plotly, streamlit
 """)
 
-    st.subheader("Ideas and feedback")
-    st.markdown("""
-- **Feedback on my project proposal:** restrict to companies that already pay a dividend; focus on a few
-  strong ratios; add **changes** in ratios (sales growth, margin change), not just levels; add the
-  company's **stock return** for the year, calculated from Compustat price × shares; compare linear and logit models.
-""")
-
     st.subheader("AI used")
     st.markdown("""
-- **Claude and Google Gemini:** Used to write and check codes throughout the project for the Colab notebook and this Streamlit app, and check results.
+- **Claude and Google Gemini:** Used for steps ideas and execution processes, vibe coding and for checks throughout the project for the Colab notebook and this Streamlit app.
 """)
