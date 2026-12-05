@@ -11,7 +11,6 @@ st.set_page_config(page_title="Dividend Cut Predictor", layout="wide")
 st.title("Dividend Cut Predictor by Nixon Oey")
 st.caption("Which high-dividend S&P 500 stocks are likely to cut their dividend next year?")
 
-# ---------- load the files made in the Colab notebook ----------
 model = json.load(open("model.json"))
 scores = pd.read_csv("scores.csv")
 examples = pd.read_csv("test_examples.csv")
@@ -221,7 +220,6 @@ scores["risk_level"] = scores["cut_prob"].apply(risk_level)
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Risk Ranking", "Simulated Stock Demo", "Model Results",
                                               "Theory & Help", "App Source Code", "Code Sources and Attribution"])
 
-# ---------- TAB 1: ranking table ----------
 with tab1:
     st.subheader("50 highest-dividend S&P 500 stocks, ranked by chance of a cut")
     st.write(f"Scored on {scores['scored_on'].iloc[0]} using the latest yfinance data. "
@@ -243,7 +241,6 @@ with tab1:
     table.index = range(1, len(table) + 1)
     st.dataframe(table, height=600)
 
-# ---------- TAB 2: one stock ----------
 with tab2:
     mode = st.radio("Choose a stock", ["From the top 50 list", "Type any ticker (live)"], horizontal=True)
 
@@ -273,7 +270,6 @@ with tab2:
                                "these, so treat this score with caution.")
                 show_detail(typed, ratios)
 
-# ---------- TAB 3: how well the model did ----------
 with tab3:
     st.subheader("Test: trained on cuts from 2001–2022, tested on real cuts from 2023–2025")
     st.write("The model never saw the 2023–2025 data while learning.")
@@ -312,7 +308,6 @@ with tab3:
                             "debt_ebitda": "Debt/EBITDA"})
     st.dataframe(ex.drop(columns="type").round(2), hide_index=True)
 
-# ---------- TAB 4: theory & help ----------
 with tab4:
     st.subheader("The problem")
     st.markdown("""
@@ -386,7 +381,6 @@ expects trouble.
 - Live scores depend on Yahoo Finance data, which can occasionally be missing or late.
 """)
 
-# ---------- TAB 5: source code ----------
 with tab5:
     here = os.path.dirname(os.path.abspath(__file__))
 
@@ -418,7 +412,6 @@ with tab5:
             elif cell.get("cell_type") == "code":
                 st.code(text, language="python", line_numbers=True)
 
-# ---------- TAB 6: sources & AI ----------
 with tab6:
     st.subheader("Data sources")
     st.markdown("""
