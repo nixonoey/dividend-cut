@@ -361,7 +361,7 @@ expects trouble.
     st.markdown("""
 1. **Risk Ranking:** the 50 highest-dividend S&P 500 stocks (excluding Financials and Real Estate),
    sorted from most to least likely to cut. Click a column header to sort by it.
-2. **Stock Detail:** pick a stock from the list, or choose **Type any ticker (live)** and enter any
+2. **Stock Risk Checker:** pick a stock from the list, or choose **Type any ticker (live)** and enter any
    dividend-paying ticker (e.g. KO, T, MMM) to score it on the spot.
    - The **gauge** shows the chance of a cut. Green = Low, yellow = Medium, red = High.
    - The **bar chart** shows which numbers push the risk up (red) or down (green) compared with an
