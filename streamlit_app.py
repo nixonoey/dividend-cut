@@ -217,13 +217,13 @@ def show_detail(pick, actual):
 
 scores["risk_level"] = scores["cut_prob"].apply(risk_level)
 
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Risk Ranking", "Simulated Stock Demo", "Model Results",
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Risk Ranking", "Stock Risk Checker", "Model Results",
                                               "Theory & Help", "App Source Code", "Code Sources and Attribution"])
 
 with tab1:
     st.subheader("50 highest-dividend S&P 500 stocks, ranked by chance of a cut")
     st.write(f"Scored on {scores['scored_on'].iloc[0]} using the latest yfinance data. "
-             "Financials and Real Estate are excluded (see About).")
+             "Financials and Real Estate are excluded.")
 
     c1, c2, c3 = st.columns(3)
     c1.metric("High risk", int((scores["risk_level"] == "High").sum()))
