@@ -79,7 +79,6 @@ def dividend_history(ticker):
     if d.empty:
         return d
     yearly = d.groupby(d.index.year).sum()
-    yearly.index = yearly.index.astype(str)
     yearly.index.name = "Year"
     return yearly[yearly.index >= 2010]
 
